@@ -1,0 +1,653 @@
+@import "tailwindcss";
+
+/*
+ * L'app s'affiche à 67 % (comme un navigateur dézoomé à 67 %) : `zoom` sur <html>.
+ * Les media queries ne sont pas affectées par `zoom` : seuils multipliés par 0,67
+ * pour que la mise en page responsive bascule comme avec le zoom du navigateur.
+ */
+@custom-variant short (@media (max-height: 549px));
+
+@theme {
+  --breakpoint-sm: 26.8rem;
+  --breakpoint-md: 32.16rem;
+  --breakpoint-lg: 42.88rem;
+  --breakpoint-xl: 53.6rem;
+  --breakpoint-2xl: 64.32rem;
+}
+
+@utility h-app-screen {
+  height: calc(100 * var(--app-vh));
+}
+
+@utility min-h-app-screen {
+  min-height: calc(100 * var(--app-vh));
+}
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+  --app-zoom: 0.67;
+  /* `zoom` réduit aussi les unités vh/vw : ces variables redonnent la vraie taille de l'écran. */
+  --app-vh: calc(1vh / var(--app-zoom));
+  --app-vw: calc(1vw / var(--app-zoom));
+}
+
+html {
+  zoom: var(--app-zoom);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #ededed;
+  }
+}
+
+body {
+  background: transparent;
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+@theme {
+  --animate-shake: shake 0.4s ease-in-out;
+
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20%, 60% { transform: translateX(-6px); }
+    40%, 80% { transform: translateX(6px); }
+  }
+}
+
+/* Zone d'aperçu document — barres de défilement visibles (souris / trackpad) */
+.ged-doc-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  -webkit-overflow-scrolling: touch;
+}
+
+.ged-doc-scroll-inner {
+  min-height: 0;
+  max-height: 100%;
+  height: 100%;
+}
+
+.ged-doc-scroll::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.ged-doc-scroll::-webkit-scrollbar-track {
+  background: #f1f5f9;
+  border-radius: 5px;
+}
+
+.ged-doc-scroll::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+  border-radius: 5px;
+  border: 2px solid #f1f5f9;
+}
+
+.ged-doc-scroll::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
+.ged-doc-scroll .react-pdf__Page,
+.ged-pdf-scroll-area .react-pdf__Page {
+  position: relative;
+}
+
+.ged-doc-scroll .react-pdf__Page__canvas,
+.ged-pdf-scroll-area .react-pdf__Page__canvas {
+  display: block;
+  max-width: none;
+}
+
+/* Annotations désactivées pour le pan ; la text layer reste sélectionnable pour copier. */
+.ged-doc-scroll .react-pdf__Page__annotations,
+.ged-doc-scroll .annotationLayer,
+.ged-pdf-scroll-area .react-pdf__Page__annotations,
+.ged-pdf-scroll-area .annotationLayer {
+  pointer-events: none !important;
+}
+
+.ged-doc-scroll .react-pdf__Page__textContent,
+.ged-doc-scroll .textLayer,
+.ged-pdf-scroll-area .react-pdf__Page__textContent,
+.ged-pdf-scroll-area .textLayer {
+  pointer-events: auto !important;
+  user-select: text;
+  cursor: text;
+}
+
+.ged-pdf-scroll-area {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  overflow: scroll;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable both-edges;
+  -webkit-overflow-scrolling: touch;
+  background: #fff;
+}
+
+.ged-pdf-scroll-area::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+.ged-pdf-scroll-area::-webkit-scrollbar-track {
+  background: #e2e8f0;
+  border-radius: 6px;
+}
+
+.ged-pdf-scroll-area::-webkit-scrollbar-thumb {
+  background: #64748b;
+  border-radius: 6px;
+  border: 2px solid #e2e8f0;
+}
+
+.ged-pdf-scroll-area::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
+/* Extraction OCR — effet scanneur (rayon bleu) */
+@keyframes ged-ocr-scan-sweep {
+  0% {
+    top: -20%;
+    opacity: 0.6;
+  }
+  10% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    top: 120%;
+    opacity: 0.6;
+  }
+}
+
+.ged-ocr-scan-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ged-ocr-scan-beam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(56, 189, 248, 0.4) 15%,
+    rgba(14, 165, 233, 1) 50%,
+    rgba(56, 189, 248, 0.4) 85%,
+    transparent 100%
+  );
+  box-shadow:
+    0 0 8px 2px rgba(14, 165, 233, 0.9),
+    0 0 20px 6px rgba(56, 189, 248, 0.45),
+    0 0 40px 10px rgba(14, 165, 233, 0.2);
+  animation: ged-ocr-scan-sweep 2.4s ease-in-out infinite;
+  z-index: 2;
+}
+
+.ged-ocr-scan-glow {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 100px;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(14, 165, 233, 0.06) 35%,
+    rgba(56, 189, 248, 0.22) 50%,
+    rgba(14, 165, 233, 0.06) 65%,
+    transparent 100%
+  );
+  animation: ged-ocr-scan-sweep 2.4s ease-in-out infinite;
+  z-index: 1;
+  margin-top: -48px;
+}
+
+/* État vide — robot document qui inspecte le message à la loupe */
+@keyframes empty-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes empty-critter-look {
+  0%,
+  8% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  16%,
+  26% {
+    transform: translate(-42px, 8px) rotate(-10deg);
+  }
+  34%,
+  44% {
+    transform: translate(46px, 6px) rotate(10deg);
+  }
+  52%,
+  62% {
+    transform: translate(2px, -34px) rotate(-5deg);
+  }
+  72%,
+  90% {
+    transform: translate(6px, 42px) rotate(6deg);
+  }
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+}
+
+@keyframes empty-critter-arm {
+  0%,
+  8% {
+    transform: rotate(-8deg);
+  }
+  16%,
+  26% {
+    transform: rotate(-58deg);
+  }
+  34%,
+  44% {
+    transform: rotate(46deg);
+  }
+  52%,
+  62% {
+    transform: rotate(-70deg);
+  }
+  72%,
+  90% {
+    transform: rotate(38deg) translate(8px, 18px);
+  }
+  100% {
+    transform: rotate(-8deg);
+  }
+}
+
+@keyframes empty-critter-head {
+  0%,
+  8% {
+    transform: rotate(0deg);
+  }
+  16%,
+  26% {
+    transform: rotate(-16deg);
+  }
+  34%,
+  44% {
+    transform: rotate(16deg);
+  }
+  52%,
+  62% {
+    transform: rotate(-12deg);
+  }
+  72%,
+  90% {
+    transform: rotate(12deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes empty-critter-eyes {
+  0%,
+  8% {
+    transform: translate(0, 0);
+  }
+  16%,
+  26% {
+    transform: translate(-5px, 1px);
+  }
+  34%,
+  44% {
+    transform: translate(5px, 1px);
+  }
+  52%,
+  62% {
+    transform: translate(0, -5px);
+  }
+  72%,
+  90% {
+    transform: translate(1px, 5px);
+  }
+  100% {
+    transform: translate(0, 0);
+  }
+}
+
+@keyframes empty-critter-blink {
+  0%,
+  86%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  90%,
+  92% {
+    transform: scaleY(0.08);
+  }
+}
+
+@keyframes empty-critter-antenna {
+  0%,
+  100% {
+    transform: rotate(-6deg);
+  }
+  50% {
+    transform: rotate(8deg);
+  }
+}
+
+@keyframes empty-critter-scan {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.55;
+  }
+  50% {
+    transform: translateY(28px);
+    opacity: 0.35;
+  }
+  82% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+}
+
+@keyframes empty-critter-glint {
+  0%,
+  58%,
+  100% {
+    opacity: 0.18;
+  }
+  70% {
+    opacity: 1;
+  }
+}
+
+@keyframes empty-critter-sparkle {
+  0%,
+  68%,
+  100% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  76%,
+  88% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+@keyframes empty-critter-loupe-handoff {
+  0%,
+  68%,
+  100% {
+    opacity: 1;
+  }
+  74%,
+  90% {
+    opacity: 0.12;
+  }
+}
+
+@keyframes empty-title-inspect {
+  0%,
+  68%,
+  100% {
+    transform: scale(1);
+    letter-spacing: 0;
+    color: #334155;
+  }
+  76%,
+  90% {
+    transform: scale(1.04);
+    letter-spacing: 0.02em;
+    color: #1e293b;
+  }
+}
+
+@keyframes empty-glass-inspect {
+  0%,
+  68%,
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.28) rotate(-12deg);
+  }
+  76%,
+  90% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes empty-glass-text {
+  0%,
+  68%,
+  100% {
+    transform: scale(1);
+  }
+  76%,
+  90% {
+    transform: scale(1.55);
+  }
+}
+
+@keyframes empty-critter-shadow {
+  0%,
+  8%,
+  100% {
+    transform: translateX(0) scaleX(1);
+    opacity: 0.14;
+  }
+  16%,
+  26% {
+    transform: translateX(-20px) scaleX(0.86);
+    opacity: 0.2;
+  }
+  34%,
+  44% {
+    transform: translateX(22px) scaleX(0.86);
+    opacity: 0.2;
+  }
+  52%,
+  62% {
+    transform: translateX(3px) scaleX(0.68);
+    opacity: 0.1;
+  }
+  72%,
+  90% {
+    transform: translateX(6px) scaleX(1.18);
+    opacity: 0.26;
+  }
+}
+
+.empty-list-state {
+  animation: empty-fade-up 0.5s ease-out both;
+}
+
+.empty-search-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: visible;
+}
+
+.empty-critter {
+  overflow: visible;
+  display: block;
+}
+
+.empty-critter-move {
+  transform-origin: 140px 196px;
+  animation: empty-critter-look 9s cubic-bezier(0.45, 0.05, 0.25, 1) infinite;
+}
+
+.empty-critter-head {
+  transform-origin: 140px 86px;
+  animation: empty-critter-head 9s cubic-bezier(0.45, 0.05, 0.25, 1) infinite;
+}
+
+.empty-critter-antenna {
+  transform-origin: 140px 38px;
+  animation: empty-critter-antenna 1.6s ease-in-out infinite;
+}
+
+.empty-critter-scan {
+  animation: empty-critter-scan 2.4s ease-in-out infinite;
+}
+
+.empty-critter-eyes {
+  animation: empty-critter-eyes 9s cubic-bezier(0.45, 0.05, 0.25, 1) infinite;
+}
+
+.empty-critter-blink {
+  animation: empty-critter-blink 4.2s ease-in-out infinite;
+}
+
+.empty-critter-arm {
+  transform-origin: 170px 148px;
+  animation: empty-critter-arm 9s cubic-bezier(0.45, 0.05, 0.25, 1) infinite;
+}
+
+.empty-critter-loupe {
+  animation: empty-critter-loupe-handoff 9s ease-in-out infinite;
+}
+
+.empty-critter-glint {
+  animation: empty-critter-glint 2.1s ease-in-out infinite;
+}
+
+.empty-critter-sparkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: empty-critter-sparkle 9s ease-in-out infinite;
+}
+
+.empty-critter-shadow {
+  transform-origin: 140px 208px;
+  animation: empty-critter-shadow 9s cubic-bezier(0.45, 0.05, 0.25, 1) infinite;
+}
+
+.empty-search-caption {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.6rem;
+  padding: 0.35rem 1.4rem;
+  margin-top: -1.65rem;
+}
+
+.empty-search-title {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  font-weight: 700;
+  color: #334155;
+  white-space: nowrap;
+  animation: empty-title-inspect 9s ease-in-out infinite;
+}
+
+.empty-search-glass {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 3;
+  width: 8.5rem;
+  height: 8.5rem;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 7px solid #1e293b;
+  background:
+    radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.62), transparent 46%),
+    var(--empty-glass, rgba(16, 185, 129, 0.2));
+  box-shadow:
+    inset 0 0 0 2px var(--empty-accent, #10b981),
+    0 12px 28px rgba(15, 23, 42, 0.18);
+  pointer-events: none;
+  animation: empty-glass-inspect 9s ease-in-out infinite;
+}
+
+.empty-search-glass::after {
+  content: "";
+  position: absolute;
+  right: 10px;
+  bottom: -22px;
+  width: 10px;
+  height: 32px;
+  border-radius: 999px;
+  background: #1e293b;
+  box-shadow: 0 0 0 2px var(--empty-accent, #10b981);
+  transform: rotate(40deg);
+}
+
+.empty-search-glass-text {
+  font-weight: 800;
+  font-size: 1.05rem;
+  color: #0f172a;
+  white-space: nowrap;
+  animation: empty-glass-text 9s ease-in-out infinite;
+}
+
+.empty-search-desc {
+  opacity: 0.9;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .empty-list-state,
+  .empty-critter-move,
+  .empty-critter-head,
+  .empty-critter-antenna,
+  .empty-critter-scan,
+  .empty-critter-eyes,
+  .empty-critter-blink,
+  .empty-critter-arm,
+  .empty-critter-loupe,
+  .empty-critter-glint,
+  .empty-critter-sparkle,
+  .empty-critter-shadow,
+  .empty-search-title,
+  .empty-search-glass,
+  .empty-search-glass-text {
+    animation: none;
+  }
+
+  .empty-search-glass {
+    display: none;
+  }
+}

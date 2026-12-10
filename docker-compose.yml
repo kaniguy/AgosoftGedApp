@@ -1,0 +1,92 @@
+name: agosoftged
+
+services:
+  backend:
+    build:
+      context: ./backend_ged
+      dockerfile: Dockerfile
+    image: kaniguy/agosoftged-backend:latest
+    pull_policy: missing
+    platform: linux/amd64
+    container_name: agosoftged-backend
+    restart: unless-stopped
+    env_file:
+      - ./backend_ged/config/.env
+    environment:
+      DB_HOST: host.docker.internal
+      DB_PORT: "1433"
+      DB_DRIVER: "ODBC Driver 18 for SQL Server"
+      DB_TRUSTED_CONNECTION: "no"
+      DB_TRUST_SERVER_CERTIFICATE: "yes"
+      TOKEN_TTL_HOURS: "12"
+      GUNICORN_WORKERS: "auto"
+      GUNICORN_THREADS: "auto"
+      GUNICORN_TIMEOUT: "180"
+      OCR_MAX_PARALLEL: "auto"
+      OCR_WORKER_THREADS: "auto"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    # 9000 interne, pas publié
+    expose:
+      - "9000"
+    volumes:
+      - ./backend_ged/parametrage:/app/parametrage
+      - ./backend_ged/gestion_acces:/app/gestion_acces
+      - ./backend_ged/gestion_documentaire:/app/gestion_documentaire
+      - ./backend_ged/config:/app/config
+      - ./backend_ged/media:/app/media
+      - ./backend_ged/logs:/app/logs
+    networks:
+      - ged-net
+
+  frontend:
+    build:
+      context: ./frontend_ged
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_BACKEND_URL: ""
+        NEXT_PUBLIC_API_PORT: ""
+    image: kaniguy/agosoftged-frontend:latest
+    pull_policy: missing
+    platform: linux/amd64
+    container_name: agosoftged-frontend
+    restart: unless-stopped
+    env_file:
+      - ./backend_ged/config/.env
+    environment:
+      API_BACKEND_INTERNAL_URL: http://backend:9000
+      NODE_ENV: production
+    expose:
+      - "3000"
+    volumes:
+      - ./frontend_ged/logs:/app/logs
+    depends_on:
+      - backend
+    networks:
+      - ged-net
+
+  caddy:
+    image: caddy:2.8-alpine
+    pull_policy: missing
+    platform: linux/amd64
+    container_name: agosoftged-caddy
+    restart: unless-stopped
+    ports:
+      # port public: port actuelle 3001
+      - "3001:3001"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+    networks:
+      - ged-net
+
+networks:
+  ged-net:
+    driver: bridge
+
+volumes:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,36 @@
+{
+  "name": "frontend_ged",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "node scripts/dev-with-logs.mjs",
+    "dev:network": "node scripts/dev-with-logs.mjs -- --hostname 0.0.0.0 --port 3000",
+    "build": "next build --webpack",
+    "start": "next start",
+    "start:network": "next start --hostname 0.0.0.0 --port 3000",
+    "lint": "eslint",
+    "postinstall": "node scripts/copy-pdf-worker.mjs"
+  },
+  "dependencies": {
+    "axios": "^1.17.0",
+    "docx-preview": "^0.4.1",
+    "jszip": "^3.10.2",
+    "next": "16.2.9",
+    "pdf-lib": "^1.17.1",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "react-pdf": "^10.4.1",
+    "react-rnd": "^10.5.3",
+    "recharts": "^3.10.0",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4",
+    "eslint": "^9",
+    "eslint-config-next": "16.2.9",
+    "tailwindcss": "^4"
+  },
+  "overrides": {
+    "pdfjs-dist": "5.3.93"
+  }
+}

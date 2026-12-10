@@ -1,0 +1,148 @@
+# AgosoftGed
+
+GED Agosoft : frontend Next.js + backend Django dans Docker, **SQL Server sur le PC Windows** (pas dans Docker).
+
+> `docker compose pull` met à jour les images Docker uniquement. SQL Server doit être installé et configuré **sur chaque PC**.
+
+## Accès par IP (port 3001)
+
+Ouvrir **http://IP_DU_SERVEUR:3001**
+
+Dans `backend_ged/config/.env`, remplacer `IP_DU_SERVEUR` par l’IP du serveur :
+
+```
+DEBUG=False
+ALLOWED_HOSTS=127.0.0.1,localhost,IP_DU_SERVEUR,backend,agosoftged-backend
+FRONTEND_URL=http://IP_DU_SERVEUR:3001
+CSRF_TRUSTED_ORIGINS=http://IP_DU_SERVEUR:3001,http://127.0.0.1:3001,http://localhost:3001
+CORS_ALLOWED_ORIGINS=http://IP_DU_SERVEUR:3001,http://127.0.0.1:3001,http://localhost:3001
+COOKIE_SECURE=false
+SECURE_SSL_REDIRECT=false
+SECURE_HSTS_SECONDS=0
+```
+
+`COOKIE_SECURE=true` (donc `CSRF_COOKIE_SECURE`) uniquement en **HTTPS**. En HTTP le navigateur refuse les cookies Secure. CORS n’accepte jamais `*` : seulement `CORS_ALLOWED_ORIGINS`.
+
+Ouvrir le port **3001** sur la box / le pare-feu. Pas le 1433 (SQL) ni le 9000 (Django).
+
+```powershell
+docker compose down
+docker compose up -d --build
+```
+
+## Prérequis
+
+- **Docker Desktop** (AMD64 ou ARM64 selon le PC)
+- Cocher : Settings → General → **Start Docker Desktop when you sign in**
+- **SQL Server** installé localement (voir ci-dessous)
+
+## Installation sur une nouvelle machine
+
+À faire **sur chaque PC** avant de lancer Docker :
+
+1. **Installer SQL Server** + activer **TCP 1433** + compte **`sa`**
+   - Démarrer le service SQL Server
+   - Activer l’**authentification SQL Server** (mode mixte) et le login `sa`
+   - **Configuration Manager** → Protocoles → **TCP/IP** → Activé
+   - TCP/IP → Propriétés → IPAll : **TCP Port = 1433** (port dynamique vide) → redémarrer SQL Server
+2. **Tester la connexion** :
+   ```powershell
+   sqlcmd -S localhost,1433 -U sa -P "VotreMotDePasse" -Q "SELECT 1"
+   ```
+   Si cette commande échoue, Docker échouera aussi.
+3. **Créer la base** `DB_AgosoftGed` (SSMS, Azure Data Studio ou script SQL)
+4. **Copier ou créer** `backend_ged/config/.env` avec le mot de passe `sa` **de ce PC** :
+   ```
+   DB_NAME=DB_AgosoftGed
+   DB_USER=sa
+   DB_PASSWORD=<mot de passe sa de ce PC>
+   DB_TRUSTED_CONNECTION=no
+   DB_TRUST_SERVER_CERTIFICATE=yes
+   ```
+   Copier depuis `backend_ged/config/.env.example` si le fichier n’existe pas encore.
+5. **Copier** `docker-compose.yml` + `backend_ged/media` si besoin (fichiers non versionnés dans Git)
+6. **Lancer l’application** :
+   ```powershell
+   docker compose pull
+   docker compose up -d --build
+   ```
+   Au premier démarrage, Docker applique automatiquement les migrations Django (`manage.py migrate`).
+   Si une erreur SQL apparaît (colonne manquante), vérifier les logs backend et relancer :
+   ```powershell
+   docker compose exec backend python manage.py migrate
+   ```
+
+Puis ouvrir **http://localhost:3001**
+
+## SQL Server (détail)
+
+Connexion SSMS / Azure Data Studio :
+
+- Serveur : `localhost,1433`
+- Auth : SQL Server — `sa` / mot de passe du `.env`
+
+Docker se connecte toujours via `host.docker.internal:1433` (défini dans `docker-compose.yml`).  
+L’instance nommée (`NOM_PC\INSTANCE`) n’est **pas** utilisée par Docker : le port TCP **1433** doit être actif.
+
+## Configuration base de données
+
+Fichier : `backend_ged/config/.env`
+
+Variables utiles pour Docker :
+
+| Variable | Valeur |
+|----------|--------|
+| `DB_NAME` | `DB_AgosoftGed` |
+| `DB_USER` | `sa` |
+| `DB_PASSWORD` | mot de passe `sa` du PC |
+| `DB_TRUSTED_CONNECTION` | `no` |
+| `DB_TRUST_SERVER_CERTIFICATE` | `yes` |
+
+`DB_HOST` et `DB_PORT` dans le `.env` sont ignorés par Docker (`docker-compose.yml` impose `host.docker.internal:1433`).
+
+## Usage au quotidien
+
+Allumer le PC (SQL Server + Docker Desktop) → **http://localhost:3001**
+
+## Commandes utiles
+
+```powershell
+docker compose pull
+docker compose up -d
+docker compose ps
+docker compose logs -f backend
+docker compose exec backend python manage.py migrate
+docker compose stop
+```
+
+## Conteneurs
+
+- **agosoftged-frontend** : http://localhost:3001
+- **agosoftged-backend** : http://localhost:9000
+- **SQL Server** : sur le PC Windows, **pas** dans Docker
+
+## Fichiers media
+
+Copier `backend_ged/media` sur chaque nouveau PC (non versionné dans Git).
+
+## Logs
+
+Les journaux sont dans des **dossiers** (pas des fichiers montés directement — évite une erreur Docker au premier `docker compose up`) :
+
+| Fichier | Emplacement |
+|---------|-------------|
+| Backend | `backend_ged/logs/logs_backend` |
+| Frontend | `frontend_ged/logs/logs_frontend` |
+
+Les dossiers `backend_ged/logs/` et `frontend_ged/logs/` sont versionnés (`.gitkeep`). Les fichiers de log sont créés automatiquement au démarrage.
+
+### Erreur « not a directory » / « mount … logs_backend »
+
+Si Docker a créé un **dossier** nommé `logs_backend` à la place d’un fichier (ancienne config), supprimez-le puis relancez :
+
+```powershell
+docker compose down
+Remove-Item -Recurse -Force backend_ged\logs_backend -ErrorAction SilentlyContinue
+Remove-Item -Recurse -Force frontend_ged\logs_frontend -ErrorAction SilentlyContinue
+docker compose up -d --build
+```

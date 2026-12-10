@@ -1,0 +1,10 @@
+node_modules
+.next
+.git
+.gitignore
+README.md
+.dockerignore
+Dockerfile
+npm-debug.log*
+coverage
+.vercel
